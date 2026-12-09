@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -37,6 +38,7 @@ class _LoginPageState extends State<LoginPage> {
           email: _email.text.trim(),
           password: _password.text,
           data: {'full_name': _name.text.trim()},
+          emailRedirectTo: kIsWeb ? Uri.base.origin : null,
         );
         if (res.session == null && mounted) {
           _show('Akun dibuat. Cek email Anda untuk konfirmasi, lalu masuk.');
@@ -61,7 +63,7 @@ class _LoginPageState extends State<LoginPage> {
     try {
       await SessionScope.of(context).db.auth.signInWithOAuth(
             OAuthProvider.google,
-            redirectTo: 'id.dommi.dommi://login-callback',
+            redirectTo: kIsWeb ? Uri.base.origin : 'id.dommi.dommi://login-callback',
           );
     } on AuthException catch (e) {
       _show(_translate(e.message));
