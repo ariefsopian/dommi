@@ -1,0 +1,5 @@
+# Netlify menayangkan versi web yang sudah dibuild (folder deploy/web).
+# Perbarui dengan: flutter build web --release --dart-define=... lalu salin build/web ke deploy/web.
+[build]
+  publish = "deploy/web"
+  command = ""
