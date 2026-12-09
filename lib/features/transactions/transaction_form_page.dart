@@ -73,6 +73,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           note: _note.text,
         );
       }
+      await session.repo.refreshAll();
       if (mounted) context.pop();
     } catch (e) {
       _show('Gagal menyimpan: $e');
@@ -101,6 +102,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     setState(() => _busy = true);
     try {
       await session.repo.deleteTransaction(widget.existing!.id);
+      await session.repo.refreshAll();
       if (mounted) context.pop();
     } catch (e) {
       _show('Gagal menghapus: $e');
@@ -151,21 +153,34 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           ),
           const SizedBox(height: 24),
           const Text('Nominal', textAlign: TextAlign.center, style: TextStyle(color: DommiColors.muted)),
-          TextField(
-            controller: _amount,
-            autofocus: !_editing,
-            keyboardType: TextInputType.number,
-            inputFormatters: [ThousandsInputFormatter()],
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: amountColor),
-            decoration: const InputDecoration(
-              prefixText: 'Rp ',
-              hintText: '0',
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text('Rp', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: amountColor)),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, maxWidth: 260),
+                child: IntrinsicWidth(
+                  child: TextField(
+                    controller: _amount,
+                    autofocus: !_editing,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [ThousandsInputFormatter()],
+                    onChanged: (_) => setState(() {}),
+                    style: TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: amountColor),
+                    decoration: const InputDecoration(
+                      hintText: '0',
+                      filled: false,
+                      isDense: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           const Text('Kategori', style: TextStyle(fontWeight: FontWeight.w600)),

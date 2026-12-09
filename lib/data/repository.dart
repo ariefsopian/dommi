@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models.dart';
@@ -55,19 +57,76 @@ class FinanceRepository {
         .from('categories')
         .select()
         .eq('family_id', familyId)
-        .order('sort_order');
+        .order('sort_order', ascending: true);
     return rows.map(Category.fromRow).toList();
   }
 
   // ---------- Transaksi ----------
 
+  Future<List<Txn>> transactions(String familyId) async {
+    final rows = await db
+        .from('transactions')
+        .select()
+        .eq('family_id', familyId)
+        .order('occurred_on', ascending: false)
+        .order('created_at', ascending: false);
+    return rows.map(Txn.fromRow).toList();
+  }
+
   /// Daftar transaksi keluarga yang ikut berubah saat pasangan mencatat.
-  Stream<List<Txn>> watchTransactions(String familyId) => db
-      .from('transactions')
-      .stream(primaryKey: ['id'])
-      .eq('family_id', familyId)
-      .order('occurred_on', ascending: false)
-      .map((rows) => rows.map(Txn.fromRow).toList());
+  /// Data awal diambil langsung; Realtime hanya memicu pengambilan ulang,
+  /// jadi daftar tetap tampil walau koneksi Realtime gagal.
+  Stream<List<Txn>> watchTransactions(String familyId) {
+    late final StreamController<List<Txn>> controller;
+    RealtimeChannel? channel;
+    var closed = false;
+
+    Future<void> load() async {
+      try {
+        final list = await transactions(familyId);
+        if (!closed) controller.add(list);
+      } catch (e, st) {
+        if (!closed) controller.addError(e, st);
+      }
+    }
+
+    controller = StreamController<List<Txn>>(
+      onListen: () {
+        load();
+        channel = db
+            .channel('transactions:$familyId')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'transactions',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'family_id',
+                value: familyId,
+              ),
+              callback: (_) => load(),
+            )
+            .subscribe();
+      },
+      onCancel: () async {
+        closed = true;
+        final c = channel;
+        if (c != null) await db.removeChannel(c);
+      },
+    );
+    _refreshers.add(load);
+    controller.done.then((_) => _refreshers.remove(load));
+    return controller.stream;
+  }
+
+  final _refreshers = <Future<void> Function()>{};
+
+  /// Muat ulang semua daftar yang sedang tampil (setelah simpan/hapus).
+  Future<void> refreshAll() async {
+    for (final r in _refreshers.toList()) {
+      await r();
+    }
+  }
 
   Future<void> addTransaction({
     required String familyId,
